@@ -11,6 +11,8 @@ struct GimbalHandle: @unchecked Sendable {
     let raw: UnsafeMutableRawPointer
 }
 
+fileprivate typealias MotionSpeeds = (yaw: Int16, roll: Int16, pitch: Int16)
+
 /// Observable wrapper around the Rust library.
 ///
 /// Every `rs3_*` call blocks, so they all run on a serial background queue and
@@ -85,7 +87,6 @@ final class GimbalController: ObservableObject {
     @Published var lockTilt = false
 
     private static let panTiltSpeedDefaultsKey = "rs3.motion.panTiltSpeed"
-    private typealias MotionSpeeds = (yaw: Int16, roll: Int16, pitch: Int16)
 
     private var handle: GimbalHandle?
     private let queue = DispatchQueue(label: "co.rs3studio.gimbal")
@@ -271,7 +272,7 @@ final class GimbalController: ObservableObject {
         return true
     }
 
-    private func remotePanTiltSpeeds(pan: Double, tilt: Double) -> (yaw: Int16, roll: Int16, pitch: Int16) {
+    private func remotePanTiltSpeeds(pan: Double, tilt: Double) -> MotionSpeeds {
         let magnitude = Double(speedUnits)
         let yaw = lockPan ? 0 : Int16(clamping: Int(pan * magnitude))
         let pitch = lockTilt ? 0 : Int16(clamping: Int(tilt * magnitude))
@@ -292,7 +293,7 @@ final class GimbalController: ObservableObject {
         refreshSending()
     }
 
-    private func stickSpeeds() -> (yaw: Int16, roll: Int16, pitch: Int16) {
+    private func stickSpeeds() -> MotionSpeeds {
         let m = Double(speedUnits)
         let yaw = lockPan ? 0 : Int16(clamping: Int(stick.x * m))
         let pitch = lockTilt ? 0 : Int16(clamping: Int(stick.y * m))
@@ -318,11 +319,11 @@ final class GimbalController: ObservableObject {
     private func sendCurrentMotion() {
         guard let h = handle,
               let speeds = (uiMotion ?? remoteMotion)?() else { return }
-
         let sourceIsRemote = remoteMotion != nil && uiMotion == nil
-        send(
-             speeds, handle: h, reportErrors: remoteDiagnosticsEnabled,
-             source: sourceIsRemote ? motionSource : "ui", diagnosticLogURL: remoteDiagnosticLogURL)
+        send(speeds, handle: h,
+             reportErrors: remoteDiagnosticsEnabled,
+             source: sourceIsRemote ? motionSource : "ui",
+             diagnosticLogURL: remoteDiagnosticLogURL)
     }
 
     func endMove() {
@@ -356,7 +357,7 @@ final class GimbalController: ObservableObject {
         }
     }
 
-    private func send(_ s: (yaw: Int16, roll: Int16, pitch: Int16), handle h: GimbalHandle,
+    private func send(_ s: MotionSpeeds, handle h: GimbalHandle,
                       reportErrors: Bool, source: String, diagnosticLogURL: URL) {
         let (yaw, roll, pitch) = s
 
@@ -376,7 +377,7 @@ enum Direction: Int32 {
 
     var raw: Int32 { rawValue }
 
-    func speeds(magnitude m: Int16) -> (yaw: Int16, roll: Int16, pitch: Int16) {
+    fileprivate func speeds(magnitude m: Int16) -> MotionSpeeds {
         switch self {
         case .left: return (-m, 0, 0)
         case .right: return (m, 0, 0)

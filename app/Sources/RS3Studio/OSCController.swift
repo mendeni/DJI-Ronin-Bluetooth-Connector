@@ -15,7 +15,7 @@ final class OSCController: ObservableObject {
             persist()
             applySettings()
             oscLog("remote hosts \(allowRemoteHosts ? "enabled" : "disabled")")
-       }
+        }
     }
     @Published var loggingEnabled: Bool {
         didSet {
@@ -82,7 +82,7 @@ final class OSCController: ObservableObject {
                     port: nwPort
                 )
                 newListener = try NWListener(using: params)
-             }
+            }
 
             let id = UUID()
             listener = newListener
